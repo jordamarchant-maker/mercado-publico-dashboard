@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Mercado Público</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+    .header { background: #1e293b; padding: 20px; border-bottom: 1px solid #334155; }
+    .header h1 { font-size: 1.5rem; color: #38bdf8; }
+    .header p { color: #94a3b8; font-size: 0.9rem; margin-top: 4px; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .status-bar { display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+    .status-card { background: #1e293b; padding: 16px; border-radius: 8px; flex: 1; min-width: 150px; }
+    .status-card .label { color: #94a3b8; font-size: 0.8rem; }
+    .status-card .value { font-size: 1.5rem; font-weight: bold; color: #38bdf8; }
+    .keywords-section { background: #1e293b; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+    .keywords-section h2 { margin-bottom: 12px; font-size: 1.1rem; }
+    .keyword-input { display: flex; gap: 8px; margin-bottom: 12px; }
+    .keyword-input input { flex: 1; padding: 8px 12px; border: 1px solid #334155; border-radius: 4px; background: #0f172a; color: #e2e8f0; }
+    .keyword-input button { padding: 8px 16px; background: #38bdf8; color: #0f172a; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .keyword-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .keyword-tag { background: #334155; padding: 4px 12px; border-radius: 16px; font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+    .keyword-tag .remove { cursor: pointer; color: #f87171; }
+    .tenders-section h2 { margin-bottom: 12px; font-size: 1.1rem; }
+    .tender-card { background: #1e293b; padding: 16px; border-radius: 8px; margin-bottom: 12px; border-left: 3px solid #38bdf8; }
+    .tender-card h3 { font-size: 1rem; color: #f1f5f9; margin-bottom: 8px; }
+    .tender-card .meta { color: #94a3b8; font-size: 0.85rem; display: flex; gap: 16px; flex-wrap: wrap; }
+    .tender-card .match { background: #22c55e22; color: #22c55e; padding: 2px 8px; border-radius: 4px; font-size: 0.8rem; }
+    .refresh-btn { padding: 8px 16px; background: #22c55e; color: #0f172a; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-bottom: 16px; }
+    .empty { color: #94a3b8; text-align: center; padding: 40px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="container">
+      <h1>📊 Dashboard Mercado Público</h1>
+      <p>Monitoreo de licitaciones con alertas por palabras clave</p>
+    </div>
+  </div>
+  <div class="container">
+    <div class="status-bar">
+      <div class="status-card">
+        <div class="label">Licitaciones</div>
+        <div class="value" id="tenderCount">0</div>
+      </div>
+      <div class="status-card">
+        <div class="label">Palabras clave</div>
+        <div class="value" id="keywordCount">0</div>
+      </div>
+      <div class="status-card">
+        <div class="label">Última revisión</div>
+        <div class="value" id="lastCheck" style="font-size: 0.9rem;">--</div>
+      </div>
+      <div class="status-card">
+        <div class="label">Telegram</div>
+        <div class="value" id="telegramStatus">--</div>
+      </div>
+      <div class="status-card">
+        <div class="label">Email</div>
+        <div class="value" id="emailStatus">--</div>
+      </div>
+    </div>
+
+    <div class="keywords-section">
+      <h2>Palabras clave</h2>
+      <div class="keyword-input">
+        <input type="text" id="keywordInput" placeholder="Agregar palabra clave..." />
+        <button onclick="addKeyword()">Agregar</button>
+      </div>
+      <div class="keyword-tags" id="keywordTags"></div>
+    </div>
+
+    <div class="tenders-section">
+      <h2>Licitaciones</h2>
+      <button class="refresh-btn" onclick="refreshTenders()">🔄 Actualizar ahora</button>
+      <div id="tendersList"></div>
+    </div>
+  </div>
+
+  <script>
+    let keywords = [];
+
+    async function loadStatus() {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+      document.getElementById('tenderCount').textContent = data.tenderCount;
+      document.getElementById('keywordCount').textContent = data.keywordCount;
+      document.getElementById('lastCheck').textContent = data.lastCheck ? new Date(data.lastCheck).toLocaleString('es-CL') : '--';
+      document.getElementById('telegramStatus').textContent = data.telegramEnabled ? '✅' : '❌';
+      document.getElementById('emailStatus').textContent = data.emailEnabled ? '✅' : '❌';
+    }
+
+    async function loadKeywords() {
+      const res = await fetch('/api/keywords');
+      const data = await res.json();
+      keywords = data.keywords;
+      renderKeywords();
+    }
+
+    function renderKeywords() {
+      const container = document.getElementById('keywordTags');
+      container.innerHTML = keywords.map((kw, i) => 
+        `<span class="keyword-tag">${kw} <span class="remove" onclick="removeKeyword(${i})">✕</span></span>`
+      ).join('');
+      document.getElementById('keywordCount').textContent = keywords.length;
+    }
+
+    async function addKeyword() {
+      const input = document.getElementById('keywordInput');
+      const kw = input.value.trim();
+      if (!kw) return;
+      keywords.push(kw);
+      await fetch('/api/keywords', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keywords })
+      });
+      input.value = '';
+      renderKeywords();
+    }
+
+    async function removeKeyword(index) {
+      keywords.splice(index, 1);
+      await fetch('/api/keywords', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keywords })
+      });
+      renderKeywords();
+    }
+
+    async function loadTenders() {
+      const res = await fetch('/api/tenders');
+      const data = await res.json();
+      const list = document.getElementById('tendersList');
+      if (!data.tenders || data.tenders.length === 0) {
+        list.innerHTML = '<div class="empty">No hay licitaciones disponibles</div>';
+        return;
+      }
+      list.innerHTML = data.tenders.map(t => `
+        <div class="tender-card">
+          <h3>${t.Nombre || 'Sin nombre'}</h3>
+          <div class="meta">
+            <span>🏢 ${t.Organismo || 'N/A'}</span>
+            <span>📅 Cierre: ${t.FechaCierre || 'N/A'}</span>
+            <span>🔖 ${t.CodigoExterno || 'N/A'}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function refreshTenders() {
+      await fetch('/api/check', { method: 'POST' });
+      await loadTenders();
+      await loadStatus();
+    }
+
+    // Init
+    loadStatus();
+    loadKeywords();
+    loadTenders();
+    setInterval(loadTenders, 60000);
+  </script>
+</body>
+</html>

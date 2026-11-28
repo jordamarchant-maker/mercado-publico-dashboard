@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: mercado-publico-dashboard
+    env: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: MERCADO_PUBLICO_TICKET
+        sync: false
+      - key: KEYWORDS
+        value: software,tecnologia,desarrollo,informatica
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_PASS
+        sync: false
+      - key: EMAIL_TO
+        sync: false
+      - key: NODE_ENV
+        value: production
