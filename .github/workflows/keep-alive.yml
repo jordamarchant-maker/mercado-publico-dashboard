@@ -1,0 +1,27 @@
+name: Keep-alive Mercado Público
+
+on:
+  schedule:
+    # Cada 5 minutos para que Render no entre en reposo (plan gratuito).
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping al dashboard de Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verificar estado
+        run: |
+          URL="https://mercado-publico-dashboard.onrender.com/api/status"
+          STATUS=$(curl -s -o /tmp/status.json -w "%{http_code}" --max-time 60 "$URL" || echo "000")
+          echo "HTTP $STATUS"
+          cat /tmp/status.json || true
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::El dashboard no respondió correctamente (HTTP $STATUS)"
+            exit 1
+          fi
