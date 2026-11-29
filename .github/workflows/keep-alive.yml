@@ -3,8 +3,7 @@ name: Keep-alive Mercado Público
 on:
   schedule:
     # Cada 5 minutos para que Render no entre en reposo (plan gratuito).
-    # Minutos desplazados para no competir con las Loads horarias mas saturadas de GitHub.
-    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
