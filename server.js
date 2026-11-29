@@ -55,10 +55,12 @@ async function fetchTenders() {
   ];
   for (const ep of endpoints) {
     try {
-      const res = await axios.get(ep.url, { timeout: 15000 });
+      const res = await axios.get(ep.url, { timeout: 30000 });
       const data = res.data?.Listado || res.data?.listado || [];
       if (Array.isArray(data)) {
-        for (const item of data) {
+        // Limit órdenes de compra to most recent 100 to avoid memory issues
+        const items = ep.type === 'Compra Ágil' ? data.slice(0, 100) : data;
+        for (const item of items) {
           item._tipo = ep.type;
           results.push(item);
         }
