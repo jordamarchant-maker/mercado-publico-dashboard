@@ -174,4 +174,21 @@ app.listen(PORT, () => {
   checkTenders();
   // Schedule checks every 15 minutes
   cron.schedule('*/15 * * * *', checkTenders);
+
+  // Self keep-alive: en Render el plan gratuito duerme el servicio tras 15 minutos
+  // sin trafico entrante. Este ping propio (cada 5 minutos) reinicia ese contador,
+  // de modo que el servicio permanece despierto aunque no haya pings externos.
+  const SELF_URL = process.env.RENDER_EXTERNAL_URL;
+  if (SELF_URL) {
+    const selfPing = async () => {
+      try {
+        const res = await fetch(`${SELF_URL}/api/status`);
+        console.log(`[keep-alive] self ping HTTP ${res.status}`);
+      } catch (err) {
+        console.error('[keep-alive] self ping failed:', err.message);
+      }
+    };
+    setInterval(selfPing, 5 * 60 * 1000);
+    selfPing();
+  }
 });
