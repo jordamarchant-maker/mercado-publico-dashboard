@@ -141,7 +141,7 @@
       }
       list.innerHTML = data.tenders.map(t => `
         <div class="tender-card">
-          <h3>${t.Nombre || 'Sin nombre'}</h3>
+          <h3>${t.Nombre || 'Sin nombre'} <span class="match">${t._tipo || ''}</span></h3>
           <div class="meta">
             <span>🏢 ${t.Organismo || 'N/A'}</span>
             <span>📅 Cierre: ${t.FechaCierre || 'N/A'}</span>

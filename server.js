@@ -42,34 +42,45 @@ if (EMAIL_USER && EMAIL_PASS) {
   });
 }
 
-// Fetch tenders from Mercado Público API
+// Fetch tenders from Mercado Público API (Licitaciones + Compra Ágil)
 async function fetchTenders() {
   if (!MERCADO_PUBLICO_TICKET) {
     console.error('MERCADO_PUBLICO_TICKET not set');
     return [];
   }
-  try {
-    const url = `https://api.mercadopublico.cl/servicios/v1/publico/licitaciones.json?ticket=${MERCADO_PUBLICO_TICKET}`;
-    const res = await axios.get(url, { timeout: 15000 });
-    const data = res.data?.Listado || res.data?.listado || [];
-    return Array.isArray(data) ? data : [];
-  } catch (err) {
-    console.error('Error fetching tenders:', err.message);
-    return [];
+  const results = [];
+  const endpoints = [
+    { url: `https://api.mercadopublico.cl/servicios/v1/publico/licitaciones.json?ticket=${MERCADO_PUBLICO_TICKET}`, type: 'Licitación' },
+    { url: `https://api.mercadopublico.cl/servicios/v1/publico/ordenesdecompra.json?ticket=${MERCADO_PUBLICO_TICKET}`, type: 'Compra Ágil' }
+  ];
+  for (const ep of endpoints) {
+    try {
+      const res = await axios.get(ep.url, { timeout: 15000 });
+      const data = res.data?.Listado || res.data?.listado || [];
+      if (Array.isArray(data)) {
+        for (const item of data) {
+          item._tipo = ep.type;
+          results.push(item);
+        }
+      }
+    } catch (err) {
+      console.error(`Error fetching ${ep.type}:`, err.message);
+    }
   }
+  return results;
 }
 
 // Check if tender matches keywords
 function matchesKeywords(tender) {
   if (keywords.length === 0) return true;
-  const text = `${tender.Nombre || ''} ${tender.Descripcion || ''} ${tender.Organismo || ''}`.toLowerCase();
+  const text = `${tender.Nombre || ''} ${tender.Descripcion || ''} ${tender.Organismo || ''} ${tender._tipo || ''}`.toLowerCase();
   return keywords.some(kw => text.includes(kw.toLowerCase()));
 }
 
 // Send notification via Telegram
 async function notifyTelegram(tender) {
   if (!telegramBot || !TELEGRAM_CHAT_ID) return;
-  const msg = `📋 *Nueva Licitación*\n\n*${tender.Nombre || 'Sin nombre'}*\n\nOrganismo: ${tender.Organismo || 'N/A'}\nCierre: ${tender.FechaCierre || 'N/A'}\n\n🔗 ${tender.CodigoExterno || ''}`;
+  const msg = `📋 *Nueva ${tender._tipo || 'Licitación'}*\n\n*${tender.Nombre || 'Sin nombre'}*\n\nOrganismo: ${tender.Organismo || 'N/A'}\nCierre: ${tender.FechaCierre || 'N/A'}\n\n🔗 ${tender.CodigoExterno || ''}`;
   try {
     await telegramBot.sendMessage(TELEGRAM_CHAT_ID, msg, { parse_mode: 'Markdown' });
   } catch (err) {
