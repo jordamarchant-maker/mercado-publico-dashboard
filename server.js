@@ -2,7 +2,6 @@ require('dotenv').config();
 const express = require('express');
 const axios = require('axios');
 const cron = require('node-cron');
-const nodemailer = require('nodemailer');
 const TelegramBot = require('node-telegram-bot-api');
 const cors = require('cors');
 const path = require('path');
@@ -33,14 +32,11 @@ if (TELEGRAM_BOT_TOKEN) {
   telegramBot = new TelegramBot(TELEGRAM_BOT_TOKEN, { polling: false });
 }
 
-// Email transporter (optional)
-let emailTransporter = null;
-if (EMAIL_USER && EMAIL_PASS) {
-  emailTransporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: EMAIL_USER, pass: EMAIL_PASS }
-  });
-}
+// WhatsApp (Meta Cloud API) - optional
+const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID;
+const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
+const WHATSAPP_TO = process.env.WHATSAPP_TO;
+let whatsappEnabled = !!(WHATSAPP_PHONE_ID && WHATSAPP_TOKEN && WHATSAPP_TO);
 
 // Fetch tenders from Mercado Público API (Licitaciones + Compra Ágil)
 async function fetchTenders() {
@@ -90,25 +86,23 @@ async function notifyTelegram(tender) {
   }
 }
 
-// Send notification via email
-async function notifyEmail(tender) {
-  if (!emailTransporter) return;
-  const html = `
-    <h2>Nueva Licitación</h2>
-    <p><strong>${tender.Nombre || 'Sin nombre'}</strong></p>
-    <p>Organismo: ${tender.Organismo || 'N/A'}</p>
-    <p>Cierre: ${tender.FechaCierre || 'N/A'}</p>
-    <p>Código: ${tender.CodigoExterno || 'N/A'}</p>
-  `;
+// Send notification via WhatsApp (Meta Cloud API)
+async function notifyWhatsApp(tender) {
+  if (!whatsappEnabled) return;
+  const text = `📋 Nueva ${tender._tipo || 'Licitación'}\n\n${tender.Nombre || 'Sin nombre'}\n\nOrganismo: ${tender.Organismo || 'N/A'}\nCierre: ${tender.FechaCierre || 'N/A'}\nCódigo: ${tender.CodigoExterno || 'N/A'}`;
   try {
-    await emailTransporter.sendMail({
-      from: EMAIL_USER,
-      to: EMAIL_TO,
-      subject: `Nueva Licitación: ${tender.Nombre || 'Sin nombre'}`,
-      html
-    });
+    await axios.post(
+      `https://graph.facebook.com/v18.0/${WHATSAPP_PHONE_ID}/messages`,
+      {
+        messaging_product: 'whatsapp',
+        to: WHATSAPP_TO,
+        type: 'text',
+        text: { body: text }
+      },
+      { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
+    );
   } catch (err) {
-    console.error('Email error:', err.message);
+    console.error('WhatsApp error:', err.response?.data || err.message);
   }
 }
 
@@ -121,7 +115,7 @@ async function checkTenders() {
   for (const tender of newTenders) {
     if (matchesKeywords(tender)) {
       await notifyTelegram(tender);
-      await notifyEmail(tender);
+      await notifyWhatsApp(tender);
     }
   }
   
@@ -164,7 +158,7 @@ app.get('/api/status', (req, res) => {
     tenderCount: tenders.length,
     keywordCount: keywords.length,
     telegramEnabled: !!telegramBot,
-    emailEnabled: !!emailTransporter
+    whatsappEnabled: whatsappEnabled
   });
 });
 

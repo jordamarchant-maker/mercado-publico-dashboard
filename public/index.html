@@ -58,8 +58,8 @@
         <div class="value" id="telegramStatus">--</div>
       </div>
       <div class="status-card">
-        <div class="label">Email</div>
-        <div class="value" id="emailStatus">--</div>
+        <div class="label">WhatsApp</div>
+        <div class="value" id="whatsappStatus">--</div>
       </div>
     </div>
 
@@ -89,7 +89,7 @@
       document.getElementById('keywordCount').textContent = data.keywordCount;
       document.getElementById('lastCheck').textContent = data.lastCheck ? new Date(data.lastCheck).toLocaleString('es-CL') : '--';
       document.getElementById('telegramStatus').textContent = data.telegramEnabled ? '✅' : '❌';
-      document.getElementById('emailStatus').textContent = data.emailEnabled ? '✅' : '❌';
+      document.getElementById('whatsappStatus').textContent = data.whatsappEnabled ? '✅' : '❌';
     }
 
     async function loadKeywords() {
